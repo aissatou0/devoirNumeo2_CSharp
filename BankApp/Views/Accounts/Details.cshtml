@@ -1,0 +1,229 @@
+@model BankApp.Models.ViewModels.AccountDetailsViewModel
+
+@{
+    ViewData["Title"] = "Détails du compte";
+}
+
+<div class="container py-4">
+    <h2 class="mb-4">Détails du compte</h2>
+
+    <!-- Barre d'actions en haut -->
+    <div class="d-flex justify-content-between mb-3">
+        <form class="d-flex" method="get">
+            <input type="text"
+                   class="form-control me-2"
+                   name="searchAccountNumber"
+                   placeholder="N° de compte"
+                   value="@Model.SearchAccountNumber" />
+            <button type="submit" class="btn btn-primary">OK</button>
+        </form>
+
+        <div>
+            <a asp-action="Details" class="btn btn-outline-secondary me-2">Retour</a>
+            <button type="button" class="btn btn-primary">+ Nouvelle transaction</button>
+        </div>
+    </div>
+
+    @if (!ViewData.ModelState.IsValid)
+    {
+        <div class="alert alert-danger">
+            @foreach (var error in ViewData.ModelState.Values.SelectMany(v => v.Errors))
+            {
+                <div>@error.ErrorMessage</div>
+            }
+        </div>
+    }
+
+    @if (Model.HasAccount)
+    {
+        <div class="row">
+            <!-- Informations du compte -->
+            <div class="col-md-4 mb-3">
+                <div class="card shadow-sm">
+                    <div class="card-header fw-bold">
+                        Informations du compte
+                    </div>
+                    <div class="card-body">
+                        <p><strong>N° Compte :</strong> <a href="#">@Model.Account!.AccountNumber</a></p>
+                        <p><strong>Titulaire :</strong> @Model.Account.HolderName</p>
+                        <p>
+                            <strong>Type :</strong>
+                            <span class="badge bg-info text-white">@Model.Account.Type</span>
+                        </p>
+                        <p>
+                            <strong>Solde actuel :</strong>
+                            <span class="fw-bold text-success">
+                                @Model.Account.CurrentBalance.ToString("#,0") FCFA
+                            </span>
+                        </p>
+                        <p><strong>Date de création :</strong> @Model.Account.CreatedAt.ToString("dd/MM/yyyy")</p>
+                        <p>
+                            <strong>Statut :</strong>
+                            @if (Model.Account.Status == BankApp.Models.AccountStatus.Bloque)
+                            {
+                                <span class="badge bg-warning text-dark">Bloqué</span>
+                            }
+                            else
+                            {
+                                <span class="badge bg-success">Actif</span>
+                            }
+                        </p>
+                        @if (Model.Account.UnblockDate.HasValue)
+                        {
+                            <p><strong>Date de déblocage :</strong> @Model.Account.UnblockDate.Value.ToString("dd/MM/yyyy")</p>
+                        }
+
+                        <div class="mt-3">
+                            <button type="button" class="btn btn-warning btn-sm me-2">
+                                Modifier
+                            </button>
+                            <button type="button" class="btn btn-danger btn-sm">
+                                Supprimer
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Statistiques -->
+                <div class="card mt-3 shadow-sm">
+                    <div class="card-header fw-bold">
+                        Statistiques
+                    </div>
+                    <div class="card-body">
+                        <p>
+                            <strong>Total des dépôts :</strong>
+                            <span class="text-success fw-bold">
+                                @Model.TotalDeposits.ToString("#,0") FCFA
+                            </span>
+                        </p>
+                        <p>
+                            <strong>Total des retraits :</strong>
+                            <span class="text-danger fw-bold">
+                                @Model.TotalWithdrawals.ToString("#,0") FCFA
+                            </span>
+                        </p>
+                        <p><strong>Nombre de transactions :</strong> @Model.TransactionCount</p>
+                        <p>
+                            <strong>Dernière transaction :</strong>
+                            @(Model.LastTransactionDate?.ToString("dd/MM/yyyy") ?? "-")
+                        </p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Historique des transactions -->
+            <div class="col-md-8 mb-3">
+                <div class="card shadow-sm">
+                    <div class="card-header d-flex justify-content-between align-items-center">
+                        <span class="fw-bold">Historique des transactions</span>
+                        <div>
+                            <form method="get" class="d-flex align-items-center">
+                                <input type="hidden" name="searchAccountNumber" value="@Model.SearchAccountNumber" />
+                                <select name="typeFilter" class="form-select form-select-sm me-2" style="width:150px">
+                                     <option value="">Tous</option>
+
+                                        <option value="Depot" selected="@(Model.CurrentTypeFilter == "Depot")">
+                                            Dépôt
+                                        </option>
+
+                                        <option value="Retrait" selected="@(Model.CurrentTypeFilter == "Retrait")">
+                                            Retrait
+                                        </option>
+                                </select>
+
+                                <button type="submit" class="btn btn-outline-secondary btn-sm">Filtrer</button>
+                            </form>
+                        </div>
+                    </div>
+                    <div class="card-body p-0">
+                        <table class="table mb-0">
+                            <thead class="table-light">
+                                <tr>
+                                    <th>ID</th>
+                                    <th>Date</th>
+                                    <th>Type</th>
+                                    <th>Montant</th>
+                                    <th>Solde après</th>
+                                    <th>Description</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var t in Model.Transactions)
+                                {
+                                    var isDeposit = t.Type == BankApp.Models.TransactionType.Depot;
+                                    <tr class="align-middle">
+                                        <td>@t.Code</td>
+                                        <td>@t.Date.ToString("dd/MM/yyyy")</td>
+                                        <td>
+                                            @if (isDeposit)
+                                            {
+                                                <span class="badge bg-success">Dépôt</span>
+                                            }
+                                            else
+                                            {
+                                                <span class="badge bg-danger">Retrait</span>
+                                            }
+                                        </td>
+                                        <td class="fw-bold @(isDeposit ? "text-success" : "text-danger")">
+                                            @(isDeposit ? "+" : "-")@t.Amount.ToString("#,0") FCFA
+                                        </td>
+                                        <td>@t.BalanceAfter.ToString("#,0") FCFA</td>
+                                        <td>@t.Description</td>
+                                    </tr>
+                                }
+
+                                @if (!Model.Transactions.Any())
+                                {
+                                    <tr>
+                                        <td colspan="6" class="text-center py-3">
+                                            Aucune transaction trouvée.
+                                        </td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                    <div class="card-footer d-flex justify-content-center">
+                        <!-- Pagination -->
+                        <nav>
+                            <ul class="pagination mb-0">
+                                <li class="page-item @(Model.PageNumber == 1 ? "disabled" : "")">
+                                    <a class="page-link"
+                                       asp-action="Details"
+                                       asp-route-searchAccountNumber="@Model.SearchAccountNumber"
+                                       asp-route-typeFilter="@Model.CurrentTypeFilter"
+                                       asp-route-page="@(Model.PageNumber - 1)">Précédent</a>
+                                </li>
+
+                                @for (int i = 1; i <= Model.TotalPages; i++)
+                                {
+                                    <li class="page-item @(i == Model.PageNumber ? "active" : "")">
+                                        <a class="page-link"
+                                           asp-action="Details"
+                                           asp-route-searchAccountNumber="@Model.SearchAccountNumber"
+                                           asp-route-typeFilter="@Model.CurrentTypeFilter"
+                                           asp-route-page="@i">@i</a>
+                                    </li>
+                                }
+
+                                <li class="page-item @(Model.PageNumber == Model.TotalPages ? "disabled" : "")">
+                                    <a class="page-link"
+                                       asp-action="Details"
+                                       asp-route-searchAccountNumber="@Model.SearchAccountNumber"
+                                       asp-route-typeFilter="@Model.CurrentTypeFilter"
+                                       asp-route-page="@(Model.PageNumber + 1)">Suivant</a>
+                                </li>
+                            </ul>
+                        </nav>
+                    </div>
+                </div>
+            </div>
+        </div>
+    }
+    else
+    {
+        <p class="text-muted mt-4">
+            Saisis un N° de compte et clique sur OK pour afficher les détails.
+        </p>
+    }
+</div>
